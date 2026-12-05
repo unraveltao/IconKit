@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "note": "Official Phosphor Regular SVGs downloaded from the upstream phosphor-icons/core repository, recolored at conversion time with one light gray (#D1D5DB). Phosphor Icons is MIT; keep its copyright and permission notice (see THIRD_PARTY_NOTICES.md). These are the regular weight; they contain no duotone secondary layer and no opacity attribute.",
+  "upstreamLicense": "MIT (Copyright (c) 2023 Phosphor Icons)",
+  "upstreamLicenseVerified": "2026-12-05",
+  "upstreamLicenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+  "upstreamLicenseSha256": "b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2",
+  "icons": [
+    {
+      "id": "ph/folder-simple-star",
+      "file": "icons/folder-simple-star.svg",
+      "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/folder-simple-star.svg",
+      "sha256": "7cf678bfd9a67424b773792a515057db1422e5cb911f332ad6ecbe27a0090668",
+      "bytes": 738,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "author": "Phosphor Icons"
+    },
+    {
+      "id": "ph/briefcase",
+      "file": "icons/briefcase.svg",
+      "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/briefcase.svg",
+      "sha256": "c908360aa8ffeff3b78be469066aa9faf7df2eda8f34a3596c44157dddc96453",
+      "bytes": 496,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "author": "Phosphor Icons"
+    },
+    {
+      "id": "ph/books",
+      "file": "icons/books.svg",
+      "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/books.svg",
+      "sha256": "38560cd9dec996bc3f79c10675ced1d2b3bd2e5ef497f3966733e5d787af5e11",
+      "bytes": 676,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "author": "Phosphor Icons"
+    },
+    {
+      "id": "ph/images",
+      "file": "icons/images.svg",
+      "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/images.svg",
+      "sha256": "7e8e0035864a6cc3e0ea1e0441d073b582001b74c374939fd8ece6ff55101a2b",
+      "bytes": 501,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "author": "Phosphor Icons"
+    },
+    {
+      "id": "ph/tray",
+      "file": "icons/tray.svg",
+      "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/tray.svg",
+      "sha256": "2fbf5c1b17b8b0aa58445720164692b2220092a4f61be440c54d83f7e16ceebd",
+      "bytes": 414,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "author": "Phosphor Icons"
+    }
+  ]
+}

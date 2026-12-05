@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "note": "Official Phosphor Regular SVGs for the six Windows known folders in the local trial. Same MIT license as the mono theme (upstream LICENSE verified 2026-12-05). Downloaded from phosphor-icons/core assets/regular.",
+  "upstreamLicense": "MIT (Copyright (c) 2023 Phosphor Icons)",
+  "upstreamLicenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+  "upstreamLicenseSha256": "b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2",
+  "mapping": [
+    { "folder": "Desktop",   "icon": "monitor.svg",         "id": "ph/monitor" },
+    { "folder": "Documents", "icon": "file-text.svg",       "id": "ph/file-text" },
+    { "folder": "Downloads", "icon": "download-simple.svg", "id": "ph/download-simple" },
+    { "folder": "Music",     "icon": "music-notes.svg",     "id": "ph/music-notes" },
+    { "folder": "Pictures",  "icon": "images.svg",          "id": "ph/images" },
+    { "folder": "Videos",    "icon": "film-strip.svg",      "id": "ph/film-strip" }
+  ],
+  "icons": [
+    { "id": "ph/monitor",         "file": "monitor.svg",         "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/monitor.svg",         "sha256": "ac9005f7dd981b06b7c029b3625bf908ded63e0dc52e781ad550ae2ef621f86a", "bytes": 329 },
+    { "id": "ph/file-text",       "file": "file-text.svg",       "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/file-text.svg",       "sha256": "9a580a038cce9f6dd223597864abe1b5c5c03bf8176d2f7171574598468b16f7", "bytes": 416 },
+    { "id": "ph/download-simple", "file": "download-simple.svg", "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/download-simple.svg", "sha256": "c48678aa09b44ba4974954690ee6cc846379c448a7214f8c802604c2a1562014", "bytes": 317 },
+    { "id": "ph/music-notes",     "file": "music-notes.svg",     "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/music-notes.svg",     "sha256": "b991d76e24e781b864f9ad8b7aa14e516d4fd851871a979928917e20d492eca0", "bytes": 370 },
+    { "id": "ph/images",          "file": "images.svg",          "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/images.svg",          "sha256": "7e8e0035864a6cc3e0ea1e0441d073b582001b74c374939fd8ece6ff55101a2b", "bytes": 501 },
+    { "id": "ph/film-strip",      "file": "film-strip.svg",      "url": "https://raw.githubusercontent.com/phosphor-icons/core/main/assets/regular/film-strip.svg",      "sha256": "6d079e87432258b9fe9eff9d10ababcfbca7a400537277a215360a436581987f", "bytes": 363 }
+  ]
+}

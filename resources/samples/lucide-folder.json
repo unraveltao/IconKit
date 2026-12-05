@@ -1,0 +1,16 @@
+{
+  "id": "lucide/folder",
+  "prefix": "lucide",
+  "name": "folder",
+  "source": "iconify",
+  "url": "https://api.iconify.design/lucide/folder.svg",
+  "license": "ISC",
+  "spdx": "ISC",
+  "licenseUrl": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+  "width": 24,
+  "height": 24,
+  "sha256": "e1c3f46e29e511ab5de868a7d76a794ccda430f7b45f650d9d756ac917a21843",
+  "bytes": 319,
+  "fetchedAt": "2026-12-04",
+  "notes": "Downloaded once through Iconify for V0.1 prototype validation. Keep the ISC notice if redistributed."
+}

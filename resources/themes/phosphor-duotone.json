@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "phosphor-duotone-folders",
+  "kind": "semantic",
+  "name": "Phosphor Duotone folders",
+  "description": "Second V0.1 theme: official Phosphor Duotone icons for Projects, Workspace, Library, Assets and Inbox, tinted with the same Catppuccin Mocha colors as the first theme so the comparison shows shape/style only. Each icon keeps its translucent secondary fill layer. Bundled SVGs, offline.",
+  "palette": {
+    "name": "Catppuccin Mocha (shared with catppuccin-mocha)",
+    "blue": "#89B4FA",
+    "teal": "#94E2D5",
+    "mauve": "#CBA6F7",
+    "peach": "#FAB387",
+    "green": "#A6E3A1"
+  },
+  "iconSet": {
+    "name": "Phosphor Duotone",
+    "license": "MIT",
+    "note": "Official duotone weights; bundled under icons/. Upstream MIT LICENSE verified 2026-12-05; provenance in sources.json."
+  },
+  "rules": [
+    { "match": "*Projects*",  "icon": "icons/folder-simple-star-duotone.svg", "color": "#89B4FA", "semantic": "projects" },
+    { "match": "*Workspace*", "icon": "icons/briefcase-duotone.svg",           "color": "#94E2D5", "semantic": "workspace" },
+    { "match": "*Library*",   "icon": "icons/books-duotone.svg",              "color": "#CBA6F7", "semantic": "library" },
+    { "match": "*Assets*",    "icon": "icons/images-duotone.svg",             "color": "#FAB387", "semantic": "assets" },
+    { "match": "*Inbox*",     "icon": "icons/tray-duotone.svg",               "color": "#A6E3A1", "semantic": "inbox" }
+  ]
+}

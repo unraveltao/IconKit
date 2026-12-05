@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-04",
+  "networkEntry": "iconify",
+  "iconifyApi": "https://api.iconify.design",
+  "licenseNote": "License data below was read from the Iconify collections API on 2026-12-04. It is a source record, not legal advice; re-check before redistribution.",
+  "sets": {
+    "lucide": {
+      "name": "Lucide",
+      "onIconify": true,
+      "total": 2170,
+      "license": "ISC",
+      "spdx": "ISC",
+      "licenseUrl": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+      "author": "Lucide Contributors",
+      "notes": "Permissive. Keep the ISC copyright and permission notice when redistributing. Stroke-based 24x24 icons; the V0.1 sample icon was fetched from here."
+    },
+    "material-symbols": {
+      "name": "Material Symbols",
+      "onIconify": true,
+      "total": 15806,
+      "license": "Apache 2.0",
+      "spdx": "Apache-2.0",
+      "licenseUrl": "https://github.com/google/material-design-icons/blob/master/LICENSE",
+      "author": "Google",
+      "notes": "Attribution and NOTICE requirements; includes a patent grant. Keep license and NOTICE when redistributing."
+    },
+    "ph": {
+      "name": "Phosphor",
+      "onIconify": true,
+      "total": 9072,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+      "author": "Phosphor Icons",
+      "notes": "Permissive. Keep the MIT copyright and permission notice. Multiple weights (thin/light/regular/bold/fill). Bundled themes use five duotone icons and five regular-weight icons (separate sets); upstream LICENSE verified 2026-12-05."
+    },
+    "fluent": {
+      "name": "Fluent UI System Icons",
+      "onIconify": true,
+      "total": 20015,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-system-icons/blob/main/LICENSE",
+      "author": "Microsoft",
+      "notes": "Permissive. Keep the MIT notice. Do not imply Microsoft endorsement."
+    },
+    "catppuccin": {
+      "name": "Catppuccin Icons",
+      "onIconify": true,
+      "total": 656,
+      "license": "MIT",
+      "spdx": "MIT",
+      "licenseUrl": "https://github.com/catppuccin/vscode-icons/blob/main/LICENSE",
+      "author": "Catppuccin",
+      "notes": "Permissive. Keep the MIT notice. Palette-oriented set; verify the exact pack before use."
+    },
+    "simple-icons": {
+      "name": "Simple Icons",
+      "onIconify": true,
+      "total": 3476,
+      "license": "CC0 1.0",
+      "spdx": "CC0-1.0",
+      "licenseUrl": "https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md",
+      "author": "Simple Icons Contributors",
+      "notes": "CC0 for the icon artwork; brand names and logos may still be trademarks. Do not use logos to imply endorsement."
+    },
+    "papirus": {
+      "name": "Papirus",
+      "onIconify": false,
+      "total": null,
+      "license": "Not verified via Iconify",
+      "spdx": "NOASSERTION",
+      "licenseUrl": null,
+      "author": "Papirus Development Team",
+      "notes": "Not exposed as an Iconify collection on 2026-12-04. Upstream is commonly GPL-3.0; do not redistribute until the license is verified from the upstream repository. Source-list only for V0.1."
+    },
+    "dashboard-icons": {
+      "name": "Dashboard Icons",
+      "onIconify": false,
+      "total": null,
+      "license": "Not verified via Iconify",
+      "spdx": "NOASSERTION",
+      "licenseUrl": null,
+      "author": "homarr-labs community",
+      "notes": "Not exposed as an Iconify collection on 2026-12-04. Source-list only; verify the upstream LICENSE before redistribution."
+    },
+    "svg-repo": {
+      "name": "SVG Repo",
+      "onIconify": false,
+      "total": null,
+      "license": "Per-icon / mixed (Not verified via Iconify)",
+      "spdx": "NOASSERTION",
+      "licenseUrl": null,
+      "author": "Multiple",
+      "notes": "Aggregator with mixed licenses; some icons are commercial-use restricted. Not usable as a single-license bulk source. Source-list only."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# IconKit runtime data (re-creatable, not shipped)
+resources/library/
+resources/generated/
+
+# Local test / tool output
+*.tmp
+*.log
+*.bak
+.vscode/
+.idea/
+
+# OS noise
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Per-folder IconKit state
+.iconkit.json
+.iconkit.icon.ico

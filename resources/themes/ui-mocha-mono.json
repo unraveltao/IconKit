@@ -1,0 +1,18 @@
+﻿{
+    "schemaVersion":  1,
+    "id":  "ui-mocha-mono",
+    "kind":  "style",
+    "name":  "Mocha 单色",
+    "description":  "UI style: one Catppuccin Mocha mauve line folder icon (#CBA6F7) for every selected folder. Bundled offline.",
+    "palette":  {
+                    "name":  "Catppuccin Mocha",
+                    "color":  "#CBA6F7"
+                },
+    "rules":  [
+                  {
+                      "match":  "*",
+                      "icon":  "icons/folder.svg",
+                      "color":  "#CBA6F7"
+                  }
+              ]
+}

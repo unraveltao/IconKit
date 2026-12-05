@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "style-outline",
+  "kind": "style",
+  "name": "Style: Outline (default)",
+  "description": "Applies one visual style to every immediate subfolder. Intended as a base look; semantic and custom rules take precedence when applied after it.",
+  "rules": [
+    {
+      "match": "*",
+      "icon": "lucide/folder",
+      "color": "#2D7FF9",
+      "style": "outline",
+      "note": "V0.1 uses the single verified Lucide icon. Fetch more icons before using a different style pack."
+    }
+  ]
+}

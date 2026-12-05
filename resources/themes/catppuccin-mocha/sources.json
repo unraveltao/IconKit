@@ -1,0 +1,61 @@
+﻿{
+    "schemaVersion":  1,
+    "note":  "Bundled Lucide SVGs recolored at build time with the Catppuccin Mocha palette. Lucide is ISC; keep its copyright and permission notice (see THIRD_PARTY_NOTICES.md).",
+    "icons":  [
+                  {
+                      "id":  "lucide/folder-kanban",
+                      "file":  "icons/folder-kanban.svg",
+                      "url":  "https://api.iconify.design/lucide/folder-kanban.svg",
+                      "sha256":  "2e68308d58314a3a8ba6693a2f6cf2861caeced94196703ba266202f966074bc",
+                      "bytes":  341,
+                      "license":  "ISC",
+                      "spdx":  "ISC",
+                      "licenseUrl":  "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+                      "author":  "Lucide Contributors"
+                  },
+                  {
+                      "id":  "lucide/briefcase",
+                      "file":  "icons/briefcase.svg",
+                      "url":  "https://api.iconify.design/lucide/briefcase.svg",
+                      "sha256":  "48c9260c4165e7edce89f751eb5fae78c91ee54541e4bf20c5d8c4634d7b5855",
+                      "bytes":  299,
+                      "license":  "ISC",
+                      "spdx":  "ISC",
+                      "licenseUrl":  "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+                      "author":  "Lucide Contributors"
+                  },
+                  {
+                      "id":  "lucide/library",
+                      "file":  "icons/library.svg",
+                      "url":  "https://api.iconify.design/lucide/library.svg",
+                      "sha256":  "d37fd7082266e12fa7d620d6f098d9ff0e68d8b73373746f0b25b17841f8347d",
+                      "bytes":  233,
+                      "license":  "ISC",
+                      "spdx":  "ISC",
+                      "licenseUrl":  "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+                      "author":  "Lucide Contributors"
+                  },
+                  {
+                      "id":  "lucide/images",
+                      "file":  "icons/images.svg",
+                      "url":  "https://api.iconify.design/lucide/images.svg",
+                      "sha256":  "9f0e5d8763da65421ca19afa84b048fcafe5b7f54fdc2606afccea4f9d945a27",
+                      "bytes":  418,
+                      "license":  "ISC",
+                      "spdx":  "ISC",
+                      "licenseUrl":  "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+                      "author":  "Lucide Contributors"
+                  },
+                  {
+                      "id":  "lucide/inbox",
+                      "file":  "icons/inbox.svg",
+                      "url":  "https://api.iconify.design/lucide/inbox.svg",
+                      "sha256":  "69b43126c76a5d48f7695133129632e6ff67b4640fdc615b18617ff533ce4c3e",
+                      "bytes":  349,
+                      "license":  "ISC",
+                      "spdx":  "ISC",
+                      "licenseUrl":  "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+                      "author":  "Lucide Contributors"
+                  }
+              ]
+}

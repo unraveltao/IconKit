@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "custom-override-example",
+  "kind": "custom-override",
+  "name": "Custom override example",
+  "description": "Shows the precedence rule: a folder that carries .iconkit.json with \"custom\": true, or a folder with an icon applied outside IconKit, is skipped by batch apply unless --force is passed. Use `set <folder> --icon ...` for a one-off override.",
+  "rules": [
+    { "match": "*", "icon": "lucide/folder", "color": "#2D7FF9" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "phosphor-regular-mono-folders",
+  "kind": "semantic",
+  "name": "Phosphor Regular mono folders",
+  "description": "Third V0.1 theme, local preview only: official Phosphor Regular icons for Projects, Workspace, Library, Assets and Inbox, all in one light gray (#D1D5DB) for dark Explorer backgrounds. No duotone layers, no per-folder colors. Bundled SVGs, offline.",
+  "palette": {
+    "name": "Single soft gray",
+    "gray": "#D1D5DB"
+  },
+  "iconSet": {
+    "name": "Phosphor Regular",
+    "license": "MIT",
+    "note": "Official regular weight only; bundled under icons/. Upstream MIT LICENSE verified 2026-12-05; provenance in sources.json."
+  },
+  "rules": [
+    { "match": "*Projects*",  "icon": "icons/folder-simple-star.svg", "color": "#D1D5DB", "semantic": "projects" },
+    { "match": "*Workspace*", "icon": "icons/briefcase.svg",          "color": "#D1D5DB", "semantic": "workspace" },
+    { "match": "*Library*",   "icon": "icons/books.svg",              "color": "#D1D5DB", "semantic": "library" },
+    { "match": "*Assets*",    "icon": "icons/images.svg",             "color": "#D1D5DB", "semantic": "assets" },
+    { "match": "*Inbox*",     "icon": "icons/tray.svg",               "color": "#D1D5DB", "semantic": "inbox" }
+  ]
+}

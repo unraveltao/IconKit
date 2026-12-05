@@ -1,0 +1,18 @@
+﻿{
+    "schemaVersion":  1,
+    "id":  "ui-light-gray",
+    "kind":  "style",
+    "name":  "浅灰单色线条",
+    "description":  "UI style: one light-gray line folder icon (#D1D5DB) for every selected folder. Bundled offline.",
+    "palette":  {
+                    "name":  "Light gray",
+                    "color":  "#D1D5DB"
+                },
+    "rules":  [
+                  {
+                      "match":  "*",
+                      "icon":  "icons/folder.svg",
+                      "color":  "#D1D5DB"
+                  }
+              ]
+}

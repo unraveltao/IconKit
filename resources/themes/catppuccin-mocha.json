@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "catppuccin-mocha-folders",
+  "kind": "semantic",
+  "name": "Catppuccin Mocha folders",
+  "description": "First usable V0.1 theme: distinct Lucide icons for Projects, Workspace, Library, Assets and Inbox, tinted with the Catppuccin Mocha palette. Icons are bundled beside this file, so applying works offline. Folders that match no rule are left untouched.",
+  "palette": {
+    "name": "Catppuccin Mocha",
+    "blue": "#89B4FA",
+    "teal": "#94E2D5",
+    "mauve": "#CBA6F7",
+    "peach": "#FAB387",
+    "green": "#A6E3A1",
+    "text": "#CDD6F4",
+    "base": "#1E1E2E"
+  },
+  "iconSet": {
+    "name": "Lucide",
+    "license": "ISC",
+    "note": "Bundled under icons/; provenance and hashes in sources.json."
+  },
+  "rules": [
+    { "match": "*Projects*",  "icon": "icons/folder-kanban.svg", "color": "#89B4FA", "semantic": "projects" },
+    { "match": "*Workspace*", "icon": "icons/briefcase.svg",     "color": "#94E2D5", "semantic": "workspace" },
+    { "match": "*Library*",   "icon": "icons/library.svg",       "color": "#CBA6F7", "semantic": "library" },
+    { "match": "*Assets*",    "icon": "icons/images.svg",        "color": "#FAB387", "semantic": "assets" },
+    { "match": "*Inbox*",     "icon": "icons/inbox.svg",         "color": "#A6E3A1", "semantic": "inbox" }
+  ]
+}

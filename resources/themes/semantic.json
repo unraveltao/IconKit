@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "semantic-basic",
+  "kind": "semantic",
+  "name": "Semantic: common folders",
+  "description": "Maps common folder names to icons. Rules are evaluated top to bottom and the first match wins. Custom overrides on a folder are not replaced unless --force is used.",
+  "rules": [
+    { "match": "*Docs*", "icon": "lucide/folder", "semantic": "documents", "color": "#4C8BF5" },
+    { "match": "*Document*", "icon": "lucide/folder", "semantic": "documents", "color": "#4C8BF5" },
+    { "match": "*Project*", "icon": "lucide/folder", "semantic": "projects", "color": "#2D7FF9" },
+    { "match": "*Code*", "icon": "lucide/folder", "semantic": "code", "color": "#7C5CFF" },
+    { "match": "*Media*", "icon": "lucide/folder", "semantic": "media", "color": "#E05C8A" },
+    { "match": "*Archive*", "icon": "lucide/folder", "semantic": "archive", "color": "#6B7280" },
+    { "match": "*Backup*", "icon": "lucide/folder", "semantic": "backup", "color": "#B08900" }
+  ]
+}

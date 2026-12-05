@@ -1,0 +1,65 @@
+﻿{
+    "schemaVersion":  1,
+    "note":  "Bundled Phosphor Duotone SVGs, recolored at conversion time with Catppuccin Mocha colors. Phosphor Icons is MIT; keep its copyright and permission notice (see THIRD_PARTY_NOTICES.md). Each icon has two fill layers, the secondary at opacity 0.2; the ICO keeps that alpha.",
+    "upstreamLicense":  "MIT (Copyright (c) 2023 Phosphor Icons)",
+    "upstreamLicenseVerified":  "2026-12-05",
+    "upstreamLicenseUrl":  "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+    "upstreamLicenseSha256":  "b5b1f1da112d18ea2147decfd48ddc1bf2b5aeb6c265381579340e95b15a2bb2",
+    "icons":  [
+                  {
+                      "id":  "ph/folder-simple-star-duotone",
+                      "file":  "icons/folder-simple-star-duotone.svg",
+                      "url":  "https://api.iconify.design/ph/folder-simple-star-duotone.svg",
+                      "sha256":  "a36b6ecde5e3ff63e2181da73098b337e9532f2ac048b870fb9160597af0efd1",
+                      "bytes":  905,
+                      "license":  "MIT",
+                      "spdx":  "MIT",
+                      "licenseUrl":  "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+                      "author":  "Phosphor Icons"
+                  },
+                  {
+                      "id":  "ph/briefcase-duotone",
+                      "file":  "icons/briefcase-duotone.svg",
+                      "url":  "https://api.iconify.design/ph/briefcase-duotone.svg",
+                      "sha256":  "b5cff20c84894dca0ad0c7cafb771a3a6fc30090a2e13da5957ec529e04bd8d0",
+                      "bytes":  647,
+                      "license":  "MIT",
+                      "spdx":  "MIT",
+                      "licenseUrl":  "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+                      "author":  "Phosphor Icons"
+                  },
+                  {
+                      "id":  "ph/books-duotone",
+                      "file":  "icons/books-duotone.svg",
+                      "url":  "https://api.iconify.design/ph/books-duotone.svg",
+                      "sha256":  "a11890fe7b8b3c2bb98b71745bc0e46997a64721944f170290cfbf5253899df1",
+                      "bytes":  787,
+                      "license":  "MIT",
+                      "spdx":  "MIT",
+                      "licenseUrl":  "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+                      "author":  "Phosphor Icons"
+                  },
+                  {
+                      "id":  "ph/images-duotone",
+                      "file":  "icons/images-duotone.svg",
+                      "url":  "https://api.iconify.design/ph/images-duotone.svg",
+                      "sha256":  "a141f9dbe2d6767b9cc21ff5e5fddb962147e20c4be7fb0f25279f677d9b1133",
+                      "bytes":  682,
+                      "license":  "MIT",
+                      "spdx":  "MIT",
+                      "licenseUrl":  "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+                      "author":  "Phosphor Icons"
+                  },
+                  {
+                      "id":  "ph/tray-duotone",
+                      "file":  "icons/tray-duotone.svg",
+                      "url":  "https://api.iconify.design/ph/tray-duotone.svg",
+                      "sha256":  "83ad639491874d7aa616447b2acf83a7d3e0d46a6177c663aa0870e1b4fd9e3d",
+                      "bytes":  630,
+                      "license":  "MIT",
+                      "spdx":  "MIT",
+                      "licenseUrl":  "https://github.com/phosphor-icons/core/blob/main/LICENSE",
+                      "author":  "Phosphor Icons"
+                  }
+              ]
+}
