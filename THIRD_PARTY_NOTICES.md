@@ -3,6 +3,14 @@
 This file covers bundled third-party artwork. The project license is MIT
 (`LICENSE`); this notice is separate and must ship with any distribution.
 
+Tracked vs cached assets: only files committed to the repository are shipped
+licensed assets. `resources/library/` and `resources/generated/` are
+`.gitignore`d runtime caches - they are re-creatable via `fetch`/`import`, are
+not part of any distribution, and their contents are not covered as bundled
+artwork below even when a sidecar records provenance. Shipped licensed assets
+live in tracked paths; cache entries, where mentioned for provenance, are
+marked as such.
+
 ## Lucide - `folder` and the Catppuccin Mocha theme set
 
 Bundled files:
@@ -98,6 +106,31 @@ System-folder trial icons (same Phosphor MIT license):
 - `.../file-text.svg`, `.../download-simple.svg`, `.../music-notes.svg`,
   `.../film-strip.svg`, and a copy of `images.svg`
 
-No other icon sets are bundled. Material Symbols, Fluent, Catppuccin and Simple
-Icons are source-list entries only. Papirus, Dashboard Icons and SVG Repo are not
+Other source-list entries (Fluent, Catppuccin and Simple Icons) are not
+bundled. Papirus, Dashboard Icons and SVG Repo are not
 verified and must stay out of any distribution.
+
+## Material Symbols Outlined - file-type theme set
+
+Bundled files (Google Material Symbols, Apache License 2.0):
+
+- `resources/themes/material-outlined/icons/*.svg` - article, audio_file,
+  description, folder, folder_open, folder_zip, graphic_eq, html, image,
+  inventory_2, movie, music_note, photo, picture_as_pdf, text_snippet,
+  video_file (sixteen SVGs)
+- `resources/library/material-symbols__html.svg` (+ `.json` sidecar) - the
+  same `html` icon obtained through `iconkit.ps1 fetch` from
+  `https://api.iconify.design/material-symbols/html.svg`. Note: this path is
+  a git-ignored fetch cache, not a shipped asset; it is listed only to record
+  where the demo fetch landed and its provenance. The tracked, shippable
+  Material Symbols assets are the sixteen SVGs under
+  `resources/themes/material-outlined/icons/` (plus `LICENSE` and
+  `sources.json` in the same directory).
+
+Upstream for the fifteen `svg-400` files: npm package
+`@material-symbols/svg-400@0.50.0`, `outlined/` directory. Per-file source
+URLs, SHA-256 and byte counts are recorded in
+`resources/themes/material-outlined/sources.json`. The full Apache License
+2.0 text ships in `resources/themes/material-outlined/LICENSE`; the license
+itself is at
+`https://github.com/google/material-design-icons/blob/master/LICENSE`.

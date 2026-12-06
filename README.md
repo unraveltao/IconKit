@@ -124,6 +124,7 @@ The following themes are bundled and do not require a network fetch:
 - `catppuccin-mocha`
 - `phosphor-duotone`
 - `phosphor-regular-mono`
+- `material-outlined` (file-type theme, preview-only — see below)
 
 Theme rules match folder names with PowerShell `-like` patterns. The first
 matching rule wins; unmatched folders remain unchanged. Preview a bundled theme
@@ -134,6 +135,33 @@ before apply:
   --theme catppuccin-mocha `
   --dry-run --json
 ```
+
+### Material Outlined file types
+
+`material-outlined` is an offline theme that maps the agreed default file
+extensions (`.md`, `.txt`, `.pdf`, `.jpg`, `.png`, `.mp3`, `.m4a`, `.wav`,
+`.mp4`, `.zip`) to curated Material Symbols Outlined icons (weight 400). Its
+SVGs and Apache-2.0 notices ship with the theme, so no fetch is needed.
+
+```powershell
+.\cli\iconkit.ps1 theme validate material-outlined --json
+.\cli\iconkit.ps1 theme preview material-outlined --sizes 16,32 --out <dir> --json
+.\cli\iconkit.ps1 theme preview material-outlined --ext .zip --query archive --json
+```
+
+`theme validate` checks the theme JSON and every referenced SVG and reports
+problems as JSON. `theme preview` renders 16/32 px PNGs, a `manifest.json` and
+an offline `index.html` contact sheet under `--out`. Both accept a bundled
+theme name or a path to your own theme JSON, so people and agents use the same
+workflow. See `resources/themes/README.md` for the file-type theme format.
+
+This release is preview/config only: it does not apply file-type icons, change
+associations or the registry, or publish anything. File-type Apply and batch
+Undo are planned separately. Explorer appearance still needs a human check.
+
+Provenance: `@material-symbols/svg-400@0.50.0` (`outlined/`) plus one icon via
+Iconify; the full Apache-2.0 text and per-file sources ship in
+`resources/themes/material-outlined/`. See `THIRD_PARTY_NOTICES.md`.
 
 ## Source preview limitations
 
@@ -170,5 +198,7 @@ Use a new test directory outside the user profile; otherwise default path protec
 Project code is MIT licensed; see `LICENSE`.
 
 Bundled Lucide artwork is used under ISC. Bundled Phosphor artwork is used
-under MIT. Required notices and the complete attribution list are in
+under MIT. Bundled Material Symbols artwork is used under Apache-2.0 (license
+text ships in `resources/themes/material-outlined/LICENSE`). Required notices
+and the complete attribution list are in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

@@ -15,6 +15,10 @@ $script:ThemesDir = Join-Path $script:Root 'resources\themes'
 $script:DefaultStateDir = Join-Path $env:LOCALAPPDATA 'IconKit\state'
 $script:DefaultSizes = @(16, 24, 32, 48, 256)
 $script:JsonMode = $false
+# In-memory probe log for test-only instrumentation. Populated only when
+# ICONKIT_COLLECT_PROBES=1 (used by tests that dot-source this script with
+# ICONKIT_LIB_MODE=1); never written to disk and unused by the CLI itself.
+$script:IconKitProbeLog = New-Object 'System.Collections.Generic.List[string]'
 
 . (Join-Path $script:LibDir 'SvgRenderer.ps1')
 
@@ -71,6 +75,8 @@ Commands:
   undo <folder...>        Undo the most recent apply, restoring the state before it.
   list                    List library icons.
   search <term>           Search library icons.
+  theme validate <theme>  Validate a theme file (folder or filetype kind).
+  theme preview <theme>   Render a theme's icons to 16/32 px PNGs + HTML sheet.
   help [command]          Show help.
 
 Common options:
@@ -142,6 +148,16 @@ Lists icons in resources/library (or --library) with license info from their sid
         search = @'
 search <term> [--library <dir>] [--json]
 Case-insensitive filename search over resources/library (or --library).
+'@
+        theme = @'
+theme validate <name|path> [--json]
+theme preview <name|path> [--sizes 16,32] [--out <dir>] [--ext .md] [--query text]
+              [--color #RRGGBB] [--json]
+Validates a theme JSON (schema, icon resolution, SVG/ICO safety) and renders an
+offline 16/32 px preview. Folder themes use "rules"; filetype themes (kind
+"filetype") use "extensions" and optional "directories". Preview writes PNGs,
+manifest.json and index.html under --out (default %TEMP%\IconKit-ThemePreview-*).
+Nothing is applied to folders; this is preview-only.
 '@
     }
     if ($Topic -and $topics.ContainsKey($Topic)) { Write-Info $topics[$Topic] }
@@ -1231,7 +1247,501 @@ function Invoke-Search {
     }
 }
 
+# ---------------------------------------------------------------- theme tools
+$script:ThemeKinds = @('style', 'semantic', 'custom-override', 'filetype')
+
+function Get-ObjectProp {
+    param($Obj, [string]$Name)
+    if ($null -eq $Obj) { return $null }
+    $p = $Obj.PSObject.Properties[$Name]
+    if ($null -eq $p) { return $null }
+    return $p.Value
+}
+
+function Test-IconKitNonLocalPath {
+    param([AllowNull()][string]$Path)
+    if ($null -eq $Path) { return $false }
+    $p = $Path.Trim()
+    return ($p.StartsWith('\\') -or $p.StartsWith('//'))
+}
+
+# Drive/attribute probes used by the local-path policy. The ICONKIT_MOCK_*
+# environment overrides exist for inert tests and may only make checks stricter:
+# a mocked drive type is honored only when it is NOT 'Fixed', and the reparse
+# mock only reports ReparsePoint for one exact path. They can never widen access.
+function Get-IconKitDriveType {
+    param([string]$Root)
+    $mock = $env:ICONKIT_MOCK_DRIVE_TYPE
+    if ($mock -and $mock -ne 'Fixed') { return $mock }
+    try { return ([string][IO.DriveInfo]::new($Root).DriveType) } catch { return 'Unknown' }
+}
+
+function Get-IconKitItemAttributes {
+    param([string]$Path)
+    # Returns $null when attributes cannot be determined (indeterminate), so
+    # callers can fail closed instead of treating an unreadable existing item
+    # as a safe plain file. Mocks only ever make checks stricter.
+    $mockReparse = $env:ICONKIT_MOCK_REPARSE_PATH
+    if ($mockReparse -and ([string]$Path).Equals($mockReparse, [StringComparison]::OrdinalIgnoreCase)) {
+        return [IO.FileAttributes]::ReparsePoint
+    }
+    $mockFail = $env:ICONKIT_MOCK_ATTRS_FAIL_PATH
+    if ($mockFail -and ([string]$Path).Equals($mockFail, [StringComparison]::OrdinalIgnoreCase)) {
+        return $null
+    }
+    try { return (Get-Item -LiteralPath $Path -Force).Attributes } catch { return $null }
+}
+
+function Test-IconKitPathExists {
+    param([string]$Path)
+    if ($env:ICONKIT_COLLECT_PROBES -eq '1') { $script:IconKitProbeLog.Add($Path) }
+    return (Test-Path -LiteralPath $Path)
+}
+
+function Get-IconKitReparsePoint {
+    param([string]$Path)
+    # Top-down inspection: verify the drive root, then each path component in
+    # order. A component is only probed after every ancestor above it has been
+    # verified non-reparse, so existence probes never traverse an unverified
+    # link. Stops at the first missing component (nothing deeper can exist).
+    $full = [IO.Path]::GetFullPath($Path)
+    $root = [IO.Path]::GetPathRoot($full)
+    if (-not $root) { return $full }
+    $chain = New-Object 'System.Collections.Generic.List[string]'
+    $chain.Add($root)
+    $acc = $root
+    foreach ($seg in @($full.Substring($root.Length) -split '[\\/]' | Where-Object { $_ -ne '' })) {
+        $acc = Join-Path $acc $seg
+        $chain.Add($acc)
+    }
+    foreach ($p in $chain) {
+        if (-not (Test-IconKitPathExists -Path $p)) { return $null }
+        $attrs = Get-IconKitItemAttributes -Path $p
+        if ($null -eq $attrs) { return $p }
+        if (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $p }
+    }
+    return $null
+}
+
+function Assert-IconKitLocalPathSafe {
+    param([string]$Path, [string]$What = 'path')
+    $full = [IO.Path]::GetFullPath($Path)
+    $root = [IO.Path]::GetPathRoot($full)
+    if (-not $root -or $root.StartsWith('\\') -or $root.StartsWith('//')) {
+        Throw-Cli "$What must be a local fixed-drive path; refusing non-local path." 3
+    }
+    $driveType = Get-IconKitDriveType -Root $root
+    if ($driveType -ne 'Fixed') {
+        Throw-Cli "$What is on a '$driveType' drive; only fixed local drives are allowed." 3
+    }
+    $reparse = Get-IconKitReparsePoint -Path $full
+    if ($null -ne $reparse) { Throw-Cli "$What contains a reparse point ('$reparse'); refusing redirected path." 3 }
+    return $full
+}
+
+function Assert-IconKitWriteTarget {
+    param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$Path, [string]$What = 'file')
+    # Per-write guard: the target must resolve inside the already-verified
+    # directory, stay on a fixed local drive, and not be an existing reparse
+    # point. The containing directory's ancestry was verified before creation;
+    # this check guards the leaf itself so a pre-planted link is never written
+    # through. Returns the normalized target path.
+    $dirFull = [IO.Path]::GetFullPath($Directory).TrimEnd('\')
+    $fileFull = [IO.Path]::GetFullPath($Path)
+    $parent = Split-Path -Parent $fileFull
+    if (-not $parent -or [IO.Path]::GetFullPath($parent).TrimEnd('\') -ne $dirFull) {
+        Throw-Cli "$What target escapes the verified output directory." 3
+    }
+    $root = [IO.Path]::GetPathRoot($fileFull)
+    if (-not $root -or $root.StartsWith('\\') -or $root.StartsWith('//')) {
+        Throw-Cli "$What target must be a local fixed-drive path." 3
+    }
+    if ((Get-IconKitDriveType -Root $root) -ne 'Fixed') {
+        Throw-Cli "$What target is on a non-fixed drive; refusing write." 3
+    }
+    if (Test-IconKitPathExists -Path $fileFull) {
+        $attrs = Get-IconKitItemAttributes -Path $fileFull
+        if ($null -eq $attrs) {
+            Throw-Cli "$What target exists but its attributes cannot be verified; refusing to write." 3
+        }
+        if (($attrs -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+            Throw-Cli "$What target is a reparse point; refusing to write through it." 3
+        }
+    }
+    return $fileFull
+}
+
+function Resolve-ThemeFile {
+    param([string]$Ref)
+    if (Test-IconKitNonLocalPath -Path $Ref) { Throw-Cli 'Theme path must be local; refusing a non-local (UNC) path.' 3 }
+    # Trusted-root check runs before any bare existence probe: the path policy
+    # inspects ancestors top-down, then the leaf probe happens only after.
+    $refFull = Assert-IconKitLocalPathSafe -Path $Ref -What 'Theme path'
+    if (Test-IconKitPathExists -Path $refFull) { return $refFull }
+    $candidate = Join-Path $script:ThemesDir "$Ref.json"
+    $candFull = Assert-IconKitLocalPathSafe -Path $candidate -What 'Theme path'
+    if (-not (Test-IconKitPathExists -Path $candFull)) { Throw-Cli "Theme not found: $Ref" 3 }
+    return $candFull
+}
+
+function Get-ThemeAssetDir {
+    param([string]$ThemePath)
+    $dir = Split-Path -Parent $ThemePath
+    $candidate = Join-Path $dir ([System.IO.Path]::GetFileNameWithoutExtension($ThemePath))
+    $candFull = Assert-IconKitLocalPathSafe -Path $candidate -What 'Theme asset dir'
+    if (Test-IconKitPathExists -Path $candFull) {
+        $item = Get-Item -LiteralPath $candFull -Force
+        if ($item.PSIsContainer) { return $candFull }
+    }
+    return $dir
+}
+
+function Resolve-ThemeIconFile {
+    param([string]$Ref, [string]$ThemeAssetDir)
+    if (Test-IconKitNonLocalPath -Path $Ref) { Throw-Cli 'Theme icon must be a library id or a local path; refusing a non-local (UNC) path.' 3 }
+    if ($Ref -match '^([a-z0-9-]+)/([a-z0-9-]+)$') {
+        $svg = Join-Path $script:LibraryDir ("{0}__{1}.svg" -f $matches[1], $matches[2])
+        $svgFull = Assert-IconKitLocalPathSafe -Path $svg -What 'Theme icon'
+        if (-not (Test-IconKitPathExists -Path $svgFull)) {
+            Throw-Cli "Icon '$Ref' is not in the library. Run: iconkit.ps1 fetch $Ref" 3
+        }
+        return $svgFull
+    }
+    if ([System.IO.Path]::IsPathRooted($Ref)) { $candidate = $Ref }
+    else { $candidate = Join-Path $ThemeAssetDir $Ref }
+    $candFull = Assert-IconKitLocalPathSafe -Path $candidate -What 'Theme icon'
+    if (-not (Test-IconKitPathExists -Path $candFull)) { Throw-Cli "Theme icon not found: $Ref" 3 }
+    return $candFull
+}
+
+function Get-ThemeEntries {
+    param($Theme)
+    $entries = New-Object 'System.Collections.Generic.List[object]'
+    $extProp = $Theme.PSObject.Properties['extensions']
+    if ($null -ne $extProp -and $null -ne $extProp.Value) {
+        foreach ($p in $extProp.Value.PSObject.Properties) {
+            $e = $p.Value
+            $entries.Add([pscustomobject]@{
+                group = 'file'; key = $p.Name
+                label = $(if ($null -ne (Get-ObjectProp $e 'label')) { [string](Get-ObjectProp $e 'label') } else { $p.Name })
+                icon = (Get-ObjectProp $e 'icon')
+                color = (Get-ObjectProp $e 'color')
+            })
+        }
+    }
+    $dirProp = $Theme.PSObject.Properties['directories']
+    if ($null -ne $dirProp -and $null -ne $dirProp.Value) {
+        foreach ($p in $dirProp.Value.PSObject.Properties) {
+            $e = $p.Value
+            $entries.Add([pscustomobject]@{
+                group = 'directory'; key = $p.Name
+                label = $(if ($null -ne (Get-ObjectProp $e 'label')) { [string](Get-ObjectProp $e 'label') } else { $p.Name })
+                icon = (Get-ObjectProp $e 'icon')
+                color = (Get-ObjectProp $e 'color')
+            })
+        }
+    }
+    $ruleProp = $Theme.PSObject.Properties['rules']
+    if ($null -ne $ruleProp -and $null -ne $ruleProp.Value) {
+        foreach ($r in $ruleProp.Value) {
+            $entries.Add([pscustomobject]@{
+                group = 'folder'; key = [string](Get-ObjectProp $r 'match')
+                label = [string](Get-ObjectProp $r 'match')
+                icon = (Get-ObjectProp $r 'icon')
+                color = (Get-ObjectProp $r 'color')
+            })
+        }
+    }
+    return $entries
+}
+
+function Test-ThemeFile {
+    param([string]$Path)
+    $errors = New-Object 'System.Collections.Generic.List[string]'
+    $warnings = New-Object 'System.Collections.Generic.List[string]'
+    $theme = $null
+    $parseFailed = $false
+    $rootArray = $false
+    try {
+        $rawText = [System.IO.File]::ReadAllText((ConvertTo-ExtendedPath $Path), [System.Text.Encoding]::UTF8)
+        $probe = ($rawText -replace '^\uFEFF', '').TrimStart()
+        if ($probe.StartsWith('[')) { $rootArray = $true }
+        else { $theme = $rawText | ConvertFrom-Json }
+    }
+    catch { $parseFailed = $true; $errors.Add("Cannot parse theme JSON: $($_.Exception.Message)") }
+    $entries = @()
+    $assetDir = $null
+    $themeIsObject = ($null -ne $theme -and $theme.GetType().Name -eq 'PSCustomObject')
+    if ($rootArray) { $errors.Add('theme JSON root must be an object, not an array.') }
+    elseif (-not $parseFailed) {
+        if ($null -eq $theme) { $errors.Add('theme JSON is null or empty; expected an object.') }
+        elseif (-not $themeIsObject) { $errors.Add("theme JSON must be an object (got '$($theme.GetType().Name)').") }
+    }
+    if ($themeIsObject) {
+        $sv = Get-ObjectProp $theme 'schemaVersion'
+        if ($sv -ne 1) { $errors.Add("schemaVersion must be 1 (got '$sv').") }
+        $id = Get-ObjectProp $theme 'id'
+        if ($null -eq $id -or [string]$id -notmatch '^[a-z0-9-]+$') { $errors.Add("id must match ^[a-z0-9-]+$ (got '$id').") }
+        $kind = Get-ObjectProp $theme 'kind'
+        if ($script:ThemeKinds -notcontains [string]$kind) {
+            $errors.Add("kind must be one of: $($script:ThemeKinds -join ', ') (got '$kind').")
+        }
+        if ([string]$kind -eq 'filetype') {
+            $extProp = $theme.PSObject.Properties['extensions']
+            if ($null -eq $extProp -or $null -eq $extProp.Value -or $extProp.Value -isnot [pscustomobject]) {
+                $errors.Add('filetype theme requires a non-empty "extensions" object.')
+            }
+            else {
+                if (@($extProp.Value.PSObject.Properties).Count -eq 0) {
+                    $errors.Add('filetype theme "extensions" must define at least one extension.')
+                }
+                foreach ($p in $extProp.Value.PSObject.Properties) {
+                    if ($p.Name -cnotmatch '^\.[a-z0-9]+$') { $errors.Add("extension key '$($p.Name)' must look like .ext") }
+                }
+            }
+            $dirProp = $theme.PSObject.Properties['directories']
+            if ($null -eq $dirProp) { $warnings.Add('filetype theme has no "directories" section; folder icons will be unmapped.') }
+        }
+        elseif ($null -eq (Get-ObjectProp $theme 'rules') -or
+                (Get-ObjectProp $theme 'rules') -is [string]) {
+            $errors.Add("theme of kind '$kind' requires a 'rules' array.")
+        }
+        if ($null -eq (Get-ObjectProp $theme 'name')) { $warnings.Add('theme has no display "name".') }
+        $assetDir = Get-ThemeAssetDir -ThemePath $Path
+        $entries = @(Get-ThemeEntries -Theme $theme)
+        if ($entries.Count -eq 0) { $errors.Add('theme defines no icons (no extensions, directories, or rules).') }
+        foreach ($en in $entries) {
+            $icon = $en.icon
+            if ($null -eq $icon -or [string]::IsNullOrWhiteSpace([string]$icon)) {
+                $errors.Add("entry '$($en.group)/$($en.key)' has no icon."); continue
+            }
+            $iconPath = $null
+            try { $iconPath = Resolve-ThemeIconFile -Ref ([string]$icon) -ThemeAssetDir $assetDir }
+            catch { $errors.Add("entry '$($en.group)/$($en.key)': $($_.Exception.Message)"); continue }
+            $ext = [IO.Path]::GetExtension($iconPath).ToLowerInvariant()
+            if ($ext -eq '.svg') {
+                try {
+                    $null = Test-IconKitSvgSafe -Text (Read-IconKitSvgText -Path $iconPath)
+                }
+                catch { $errors.Add("entry '$($en.group)/$($en.key)' icon fails SVG validation: $($_.Exception.Message)") }
+            }
+            elseif ($ext -eq '.ico') {
+                try { $null = Get-IconKitIcoInfo -Path $iconPath }
+                catch { $errors.Add("entry '$($en.group)/$($en.key)' icon fails ICO validation: $($_.Exception.Message)") }
+            }
+            elseif ($ext -ne '.png') {
+                $errors.Add("entry '$($en.group)/$($en.key)' icon type '$ext' is not supported (use .svg, .ico, .png).")
+            }
+            if ($en.color -and [string]$en.color -notmatch '^#[0-9a-fA-F]{6}$') {
+                $warnings.Add("entry '$($en.group)/$($en.key)' color '$($en.color)' is not #RRGGBB; it will be ignored.")
+            }
+        }
+    }
+    return [pscustomobject]@{
+        ok = ($errors.Count -eq 0); path = $Path; theme = $theme; entries = $entries
+        errors = @($errors); warnings = @($warnings)
+    }
+}
+
+function ConvertTo-ShareableMessage {
+    param([AllowNull()][string]$Text)
+    if ($null -eq $Text) { return $Text }
+    $t = [string]$Text
+    $t = $t -replace '\\\\[^\r\n]+', '[network-path]'
+    $t = $t -replace '[A-Za-z]:\\[^\r\n]+', '[local-path]'
+    return $t
+}
+
+function ConvertTo-ThemeKeyFile {
+    param([string]$Text)
+    $clean = ($Text.ToLowerInvariant() -replace '[^a-z0-9.]+', '_').Trim('_')
+    if ([string]::IsNullOrEmpty($clean)) { $clean = 'item' }
+    return $clean
+}
+
+function Write-ThemePreviewHtml {
+    param([string]$OutFile, [string]$VerifiedDir, [string]$ThemeName, [object[]]$Entries, [int[]]$Sizes)
+    $sb = New-Object System.Text.StringBuilder
+    $null = $sb.AppendLine('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">')
+    $null = $sb.AppendLine('<title>' + [System.Net.WebUtility]::HtmlEncode($ThemeName) + ' preview</title>')
+    $null = $sb.AppendLine('<style>body{font-family:Segoe UI,Arial,sans-serif;margin:16px;background:#fff;color:#222}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 10px;text-align:center}th{background:#f5f5f5}.k{color:#666;font-size:12px}.z{image-rendering:pixelated}</style>')
+    $null = $sb.AppendLine('</head><body>')
+    $null = $sb.AppendLine('<h2>' + [System.Net.WebUtility]::HtmlEncode($ThemeName) + '</h2>')
+    $null = $sb.AppendLine('<p>Offline preview generated by IconKit <code>theme preview</code>. Sizes: ' + ($Sizes -join 'px, ') + 'px.</p>')
+    $null = $sb.AppendLine('<table><tr><th>Entry</th><th>Key</th>' + (($Sizes | ForEach-Object { "<th>$_ px</th>" }) -join '') + '<th>Zoom</th></tr>')
+    foreach ($en in $Entries) {
+        $null = $sb.AppendLine('<tr><td>' + [System.Net.WebUtility]::HtmlEncode([string]$en.label) + '</td><td class="k">' + [System.Net.WebUtility]::HtmlEncode([string]$en.key) + '</td>')
+        foreach ($s in $Sizes) {
+            $png = $en.pngs[[string]$s]
+            if ($png) {
+                $null = $sb.AppendLine('<td><img src="' + $png + '" width="' + $s + '" height="' + $s + '" style="image-rendering:pixelated"></td>')
+            }
+            else { $null = $sb.AppendLine('<td>-</td>') }
+        }
+        $zoomPng = $null; $zoomSize = 0
+        foreach ($s in $Sizes) { if ($en.pngs[[string]$s] -and $s -ge 16) { $zoomPng = $en.pngs[[string]$s]; $zoomSize = $s; break } }
+        if ($zoomPng) {
+            $null = $sb.AppendLine('<td><img class="z" src="' + $zoomPng + '" width="' + ($zoomSize * 4) + '" height="' + ($zoomSize * 4) + '" style="image-rendering:pixelated"></td>')
+        }
+        else { $null = $sb.AppendLine('<td>-</td>') }
+        $null = $sb.AppendLine('</tr>')
+    }
+    $null = $sb.AppendLine('</table></body></html>')
+    $OutFile = Assert-IconKitWriteTarget -Directory $VerifiedDir -Path $OutFile -What 'Preview HTML'
+    [System.IO.File]::WriteAllText($OutFile, $sb.ToString(), [System.Text.UTF8Encoding]::new($false))
+}
+
+function Invoke-Theme {
+    param($Parsed)
+    $o = $Parsed.Options
+    if ($Parsed.Positional.Count -lt 1) { Throw-Cli 'theme requires a subcommand: validate or preview.' 2 }
+    $action = $Parsed.Positional[0].ToLowerInvariant()
+    if ($action -notin @('validate', 'preview')) { Throw-Cli "Unknown theme subcommand '$action'. Use validate or preview." 2 }
+    if ($Parsed.Positional.Count -lt 2) { Throw-Cli "theme $action requires a theme name or path." 2 }
+    $themePath = Resolve-ThemeFile -Ref $Parsed.Positional[1]
+    $check = Test-ThemeFile -Path $themePath
+
+    if ($action -eq 'validate') {
+        $counts = [ordered]@{
+            file = @($check.entries | Where-Object { $_.group -eq 'file' }).Count
+            directory = @($check.entries | Where-Object { $_.group -eq 'directory' }).Count
+            folder = @($check.entries | Where-Object { $_.group -eq 'folder' }).Count
+        }
+        $result = [ordered]@{
+            ok = $check.ok; theme = $themePath; kind = (Get-ObjectProp $check.theme 'kind')
+            id = (Get-ObjectProp $check.theme 'id'); counts = $counts
+            entries = $check.entries.Count; errors = $check.errors; warnings = $check.warnings
+        }
+        if ($script:JsonMode) { Out-Json $result }
+        else {
+            if ($check.ok) { Write-Info "OK: $($result.id) ($($result.kind)) - $($check.entries.Count) entries." }
+            foreach ($w in $check.warnings) { Write-Warn $w }
+            foreach ($e in $check.errors) { Write-Fail $e }
+        }
+        if (-not $check.ok) { Throw-Cli "Theme validation failed for $themePath." 3 }
+        return
+    }
+
+    # preview
+    if (-not $check.ok) {
+        if ($script:JsonMode) {
+            Out-Json ([ordered]@{ ok = $false; theme = $themePath; errors = $check.errors; warnings = $check.warnings })
+        }
+        else {
+            foreach ($e in $check.errors) { Write-Fail $e }
+            foreach ($w in $check.warnings) { Write-Warn $w }
+        }
+        Throw-Cli "Theme validation failed for $themePath; fix errors before preview." 3
+    }
+    $sizes = @(16, 32)
+    if ($o.ContainsKey('sizes')) {
+        $sizes = @($o['sizes'] -split ',' | ForEach-Object { [int]$_.Trim() })
+    }
+    foreach ($s in $sizes) { if ($s -lt 1 -or $s -gt 256) { Throw-Cli "Preview size must be 1-256 (got $s)." 2 } }
+    $color = Get-Opt $o 'color' '#000000'
+    if ($color -notmatch '^#[0-9a-fA-F]{6}$') { Throw-Cli "--color must look like #RRGGBB (got '$color')." 2 }
+    $extFilter = $null
+    if ($o.ContainsKey('ext')) { $extFilter = '.' + ($o['ext'] -replace '^\.', '').ToLowerInvariant() }
+    $query = Get-Opt $o 'query'
+    $themeKind = [string](Get-ObjectProp $check.theme 'kind')
+    if ($null -ne $extFilter -and $themeKind -ne 'filetype') {
+        Throw-Cli "--ext only applies to filetype themes (this theme is '$themeKind')." 2
+    }
+
+    $entries = @($check.entries | Where-Object {
+        ($null -eq $extFilter -or ($_.group -eq 'file' -and $_.key -eq $extFilter)) -and
+        ($null -eq $query -or
+            ([string]$_.key -like "*$query*" -or [string]$_.label -like "*$query*" -or [string]$_.icon -like "*$query*"))
+    })
+    if ($entries.Count -eq 0) { Throw-Cli 'No theme entries match the given filters.' 3 }
+
+    $outDir = Get-Opt $o 'out'
+    if (-not $outDir) {
+        $outDir = Join-Path ([IO.Path]::GetTempPath()) ("IconKit-ThemePreview-" + (Get-ObjectProp $check.theme 'id') + "-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    }
+    if (Test-IconKitNonLocalPath -Path $outDir) { Throw-Cli 'Preview --out must be a local directory; refusing a non-local (UNC) path.' 3 }
+    # Preflight: verify the target's ancestry before probing it, refuse a
+    # non-directory, create it, then re-verify the freshly created directory
+    # before any PNG/manifest/HTML bytes are written.
+    $outDir = Assert-IconKitLocalPathSafe -Path $outDir -What 'Preview output'
+    if (Test-IconKitPathExists -Path $outDir) {
+        $outItem = Get-Item -LiteralPath $outDir -Force
+        if (-not $outItem.PSIsContainer) { Throw-Cli "Preview --out exists and is not a directory: $outDir" 3 }
+    }
+    $null = New-Item -ItemType Directory -Path $outDir -Force
+    $outDir = Assert-IconKitLocalPathSafe -Path $outDir -What 'Preview output'
+
+    $assetDir = Get-ThemeAssetDir -ThemePath $themePath
+    $renderCache = @{}
+    $usedBaseNames = @{}
+    $results = New-Object 'System.Collections.Generic.List[object]'
+    $skipped = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($en in $entries) {
+        $iconPath = $null
+        try { $iconPath = Resolve-ThemeIconFile -Ref ([string]$en.icon) -ThemeAssetDir $assetDir }
+        catch { $skipped.Add("$($en.group)/$($en.key): $($_.Exception.Message)"); continue }
+        $ext = [IO.Path]::GetExtension($iconPath).ToLowerInvariant()
+        if ($ext -ne '.svg') { $skipped.Add("$($en.group)/$($en.key): preview renders SVG icons only ($ext skipped)"); continue }
+        $entryColor = $color
+        if ($en.color -and [string]$en.color -match '^#[0-9a-fA-F]{6}$') { $entryColor = [string]$en.color }
+        $text = Read-IconKitSvgText -Path $iconPath
+        $pngs = [ordered]@{}
+        $base = ConvertTo-ThemeKeyFile ($en.group + '-' + $en.key)
+        $candidate = $base; $suffix = 0
+        while ($usedBaseNames.ContainsKey($candidate)) { $suffix++; $candidate = "$base-$suffix" }
+        $usedBaseNames[$candidate] = $true
+        $base = $candidate
+        foreach ($s in $sizes) {
+            $cacheKey = "$iconPath|$entryColor|$s"
+            if (-not $renderCache.ContainsKey($cacheKey)) {
+                $renderCache[$cacheKey] = ConvertTo-IconKitPng -Text $text -Size $s -Color $entryColor
+            }
+            $fileName = "{0}__{1}px.png" -f $base, $s
+            $filePath = Assert-IconKitWriteTarget -Directory $outDir -Path (Join-Path $outDir $fileName) -What 'Preview PNG'
+            [IO.File]::WriteAllBytes($filePath, $renderCache[$cacheKey])
+            $pngs[[string]$s] = $fileName
+        }
+        $shareIcon = [string]$en.icon
+        if ($shareIcon -and ([IO.Path]::IsPathRooted($shareIcon) -or $shareIcon -match '^[a-zA-Z]:')) {
+            $shareIcon = [IO.Path]::GetFileName($shareIcon)
+        }
+        $results.Add([pscustomobject]@{
+            group = $en.group; key = $en.key; label = $en.label; icon = $shareIcon
+            color = $entryColor; pngs = $pngs
+        })
+    }
+    if ($results.Count -eq 0) { Throw-Cli 'No previewable SVG entries matched.' 3 }
+
+    $shareSkipped = @($skipped | ForEach-Object { ConvertTo-ShareableMessage -Text $_ })
+    $manifestPath = Assert-IconKitWriteTarget -Directory $outDir -Path (Join-Path $outDir 'manifest.json') -What 'Preview manifest'
+    $htmlPath = Join-Path $outDir 'index.html'
+    $manifest = [ordered]@{
+        theme = [string](Get-ObjectProp $check.theme 'id'); id = (Get-ObjectProp $check.theme 'id'); kind = $themeKind
+        generatedAt = (Get-Date).ToString('o'); sizes = $sizes
+        entries = $results; skipped = $shareSkipped
+    }
+    ($manifest | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    Write-ThemePreviewHtml -OutFile $htmlPath -VerifiedDir $outDir -ThemeName ([string](Get-ObjectProp $check.theme 'name')) -Entries $results.ToArray() -Sizes $sizes
+
+    if ($script:JsonMode) {
+        Out-Json ([ordered]@{
+            ok = $true; theme = [string](Get-ObjectProp $check.theme 'id'); kind = $themeKind
+            count = $results.Count; skipped = $shareSkipped; entries = $results
+            files = [ordered]@{ html = 'index.html'; manifest = 'manifest.json' }
+        })
+    }
+    else {
+        Write-Info "Preview: $($results.Count) entr$(if ($results.Count -eq 1) {'y'} else {'ies'}) at $($sizes -join 'px, ')px -> $outDir"
+        Write-Info "  html:     $htmlPath"
+        Write-Info "  manifest: $manifestPath"
+        foreach ($s in $skipped) { Write-Warn "skipped $s" }
+    }
+}
+
 # ---------------------------------------------------------------- main
+# ICONKIT_LIB_MODE=1 dot-sources this file for tests: all functions are defined
+# but no command dispatch, STA relaunch, or exit runs.
+if ($env:ICONKIT_LIB_MODE -ne '1') {
 if ([System.Threading.Thread]::CurrentThread.ApartmentState -ne [System.Threading.ApartmentState]::STA -and
     $env:ICONKIT_STA_RELAUNCH -ne '1') {
     $exe = (Get-Process -Id $PID).Path
@@ -1270,6 +1780,7 @@ try {
         'undo'    { Invoke-Undo $parsed }
         'list'    { Invoke-List $parsed }
         'search'  { Invoke-Search $parsed }
+        'theme'   { Invoke-Theme $parsed }
         default   { Write-Fail "Unknown command '$command'."; Show-Help; exit 2 }
     }
     exit 0
@@ -1287,4 +1798,5 @@ catch {
     }
     Write-Fail $_.Exception.Message
     exit $code
+}
 }

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "material-outlined-files",
+  "kind": "filetype",
+  "name": "Material Outlined file types",
+  "description": "Curated offline pack of Material Symbols (Outlined style, weight 400) icons for the accepted common Windows file extensions (.md .txt .pdf .jpg .png .mp3 .m4a .wav .mp4 .zip), plus closed/open folder icons reserved for directory theming. Preview-only in this release: `theme validate` and `theme preview` work today; folder apply/undo for file types is planned separately. All icons are bundled under icons/; no fetch is needed to use this theme.",
+  "iconSet": {
+    "name": "Material Symbols Outlined",
+    "license": "Apache-2.0",
+    "source": "@material-symbols/svg-400@0.50.0 npm package (outlined/), plus one icon fetched via Iconify",
+    "provenance": "sources.json"
+  },
+  "extensions": {
+    ".md":   { "icon": "icons/description.svg",    "label": "Markdown" },
+    ".txt":  { "icon": "icons/text_snippet.svg",   "label": "Plain text" },
+    ".pdf":  { "icon": "icons/picture_as_pdf.svg", "label": "PDF document" },
+    ".jpg":  { "icon": "icons/photo.svg",          "label": "JPEG photo" },
+    ".png":  { "icon": "icons/image.svg",          "label": "PNG image" },
+    ".mp3":  { "icon": "icons/music_note.svg",     "label": "MP3 audio" },
+    ".m4a":  { "icon": "icons/audio_file.svg",     "label": "M4A audio" },
+    ".wav":  { "icon": "icons/graphic_eq.svg",     "label": "Wave audio" },
+    ".mp4":  { "icon": "icons/movie.svg",          "label": "MP4 video" },
+    ".zip":  { "icon": "icons/folder_zip.svg",     "label": "ZIP archive" }
+  },
+  "directories": {
+    "closed": { "icon": "icons/folder.svg",      "label": "Folder (closed)" },
+    "open":   { "icon": "icons/folder_open.svg", "label": "Folder (open)" }
+  }
+}

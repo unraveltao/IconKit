@@ -645,6 +645,298 @@ Check 'schema-less marker files and custom folder untouched' (
     (-not (Test-Path (Join-Path $mkNoCustom 'desktop.ini'))) -and
     (-not (Test-Path (Join-Path $mkCustom 'desktop.ini'))))
 
+# ---------------------------------------------------------------- 12. theme validate / preview
+$moThemeFile = Join-Path $sourceRoot 'resources\themes\material-outlined.json'
+$moJson = Get-Content -LiteralPath $moThemeFile -Raw | ConvertFrom-Json
+$requiredExts = @('.md', '.txt', '.pdf', '.jpg', '.png', '.mp3', '.m4a', '.wav', '.mp4', '.zip')
+$actualExts = @($moJson.extensions.PSObject.Properties.Name)
+$extSetMatch = (($actualExts | Sort-Object) -join ',') -eq (($requiredExts | Sort-Object) -join ',')
+Check 'file-type catalog ships exactly the ten accepted extensions' $extSetMatch "actual=$($actualExts -join ',')"
+
+$moSrcFile = Join-Path $sourceRoot 'resources\themes\material-outlined\sources.json'
+$moSrc = Get-Content -LiteralPath $moSrcFile -Raw | ConvertFrom-Json
+$moDir = Split-Path -Parent $moSrcFile
+$srcBad = @()
+foreach ($i in $moSrc.icons) {
+    $f = Join-Path $moDir $i.file
+    if (-not (Test-Path -LiteralPath $f)) { $srcBad += "$($i.file) missing"; continue }
+    $item = Get-Item -LiteralPath $f
+    if ($item.Length -ne $i.bytes) { $srcBad += "$($i.file) bytes $($item.Length) != $($i.bytes)"; continue }
+    if ((Get-FileSha $f) -ne $i.sha256) { $srcBad += "$($i.file) sha mismatch" }
+}
+Check 'material-outlined sources.json hashes match bundled SVGs' ($srcBad.Count -eq 0) ($srcBad -join '; ')
+
+$r = Run-Cli @('theme', 'validate', 'material-outlined', '--json')
+$moVal = $false; $moValErr = -1; $moValCounts = $null
+if ($r.Code -eq 0) {
+    try {
+        $j = $r.Stdout | ConvertFrom-Json
+        $moVal = ($j.ok -eq $true -and $j.counts.file -eq 10 -and $j.counts.directory -eq 2)
+        $moValErr = @($j.errors).Count; $moValCounts = $j.counts
+    }
+    catch { }
+}
+Check 'material-outlined theme validates clean' $moVal "exit=$($r.Code) errors=$moValErr counts=$($moValCounts | ConvertTo-Json -Compress)"
+
+$r = Run-Cli @('theme', 'validate', 'ui-mocha-mono', '--json')
+$uiVal = $false
+if ($r.Code -eq 0) { try { $uiVal = (($r.Stdout | ConvertFrom-Json).ok -eq $true) } catch { } }
+Check 'folder theme still validates (same workflow)' $uiVal "exit=$($r.Code)"
+
+$badTheme = Join-Path $script:Session 'bad-theme.json'
+@{
+    schemaVersion = 1; id = 'bad-theme'; kind = 'filetype'; name = 'Bad'
+    extensions = @{
+        '.MD'     = @{ icon = 'icons/description.svg' }
+        'badkey'  = @{ icon = 'icons/text_snippet.svg' }
+        '.nope'   = @{ icon = 'icons/missing.svg' }
+    }
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $badTheme -Encoding UTF8
+# .MD/.badkey need an asset dir: place beside a copy of one real icon dir name
+$badDir = Join-Path $script:Session 'bad-theme'
+New-FixtureFolder (Join-Path $badDir 'icons') | Out-Null
+Copy-Item -LiteralPath (Join-Path $sourceRoot 'resources\themes\material-outlined\icons\description.svg') -Destination (Join-Path $badDir 'icons\description.svg')
+Copy-Item -LiteralPath (Join-Path $sourceRoot 'resources\themes\material-outlined\icons\text_snippet.svg') -Destination (Join-Path $badDir 'icons\text_snippet.svg')
+Move-Item -LiteralPath $badTheme -Destination (Join-Path $badDir 'bad-theme.json') -Force
+$badTheme = Join-Path $badDir 'bad-theme.json'
+$r = Run-Cli @('theme', 'validate', $badTheme, '--json')
+$badOk = $false; $badErrCount = -1
+if ($r.Code -ne 0) {
+    try {
+        $j = $r.Stdout | ConvertFrom-Json
+        $badErrCount = @($j.errors).Count
+        $badOk = ($j.ok -eq $false -and $badErrCount -ge 3)
+    }
+    catch { }
+}
+Check 'invalid filetype theme fails validation with errors' $badOk "exit=$($r.Code) errors=$badErrCount"
+$r = Run-Cli @('theme', 'preview', $badTheme, '--json')
+Check 'preview refuses invalid theme' ($r.Code -eq 3) "exit=$($r.Code)"
+
+$pvOut = Join-Path $script:Session 'preview-material-outlined'
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--sizes', '16,32', '--out', $pvOut, '--json')
+$pvOk = $false; $pvCount = -1
+if ($r.Code -eq 0) {
+    try {
+        $j = $r.Stdout | ConvertFrom-Json
+        $pvCount = $j.count
+        $pngCount = @(Get-ChildItem -LiteralPath $pvOut -Filter '*.png' -File).Count
+        $md16 = Join-Path $pvOut 'file_.md__16px.png'
+        $md32 = Join-Path $pvOut 'file_.md__32px.png'
+        $pngSig = $false
+        if (Test-Path -LiteralPath $md16) {
+            $b = [IO.File]::ReadAllBytes($md16)
+            $pngSig = ($b.Length -gt 8 -and $b[0] -eq 0x89 -and $b[1] -eq 0x50)
+        }
+        $pvOk = ($j.ok -eq $true -and $pvCount -eq 12 -and $pngCount -eq 24 -and
+            (Test-Path -LiteralPath (Join-Path $pvOut 'index.html')) -and
+            (Test-Path -LiteralPath (Join-Path $pvOut 'manifest.json')) -and $pngSig)
+    }
+    catch { }
+}
+Check 'theme preview renders all entries at 16/32 px' $pvOk "exit=$($r.Code) count=$pvCount"
+
+$pvOut2 = Join-Path $script:Session 'preview-filtered'
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--ext', '.zip', '--query', 'archive', '--out', $pvOut2, '--json')
+$fOk = $false; $fCount = -1
+if ($r.Code -eq 0) {
+    try {
+        $j = $r.Stdout | ConvertFrom-Json
+        $fCount = $j.count
+        $fOk = ($fCount -eq 1 -and $j.entries[0].key -eq '.zip' -and (Test-Path -LiteralPath (Join-Path $pvOut2 'file_.zip__32px.png')))
+    }
+    catch { }
+}
+Check 'preview --ext/--query filters the catalog' $fOk "exit=$($r.Code) count=$fCount"
+
+# --- hardening: local-path policy (inert env mocks), null/array themes, collisions
+# Drive-type and reparse checks are exercised through ICONKIT_MOCK_* overrides,
+# which can only make validation stricter. No UNC input is sent to the CLI.
+$env:ICONKIT_MOCK_DRIVE_TYPE = 'CDRom'
+$r = Run-Cli @('theme', 'validate', 'material-outlined', '--json')
+$dtOk = ($r.Code -eq 3 -and $r.Output -match 'fixed')
+Check 'theme validate fails closed on non-fixed drive type (mocked)' $dtOk "exit=$($r.Code)"
+Remove-Item Env:ICONKIT_MOCK_DRIVE_TYPE -ErrorAction SilentlyContinue
+
+$env:ICONKIT_MOCK_DRIVE_TYPE = 'Fixed'
+$r = Run-Cli @('theme', 'validate', 'material-outlined', '--json')
+$dtPass = ($r.Code -eq 0)
+Check 'drive-type mock cannot force-accept a non-fixed drive' $dtPass "exit=$($r.Code)"
+Remove-Item Env:ICONKIT_MOCK_DRIVE_TYPE -ErrorAction SilentlyContinue
+
+$env:ICONKIT_MOCK_REPARSE_PATH = $script:Session
+$r = Run-Cli @('theme', 'validate', 'material-outlined', '--json')
+$rpOk = ($r.Code -eq 3 -and $r.Output -match 'reparse')
+Check 'theme validate fails closed on reparse-point ancestor (mocked)' $rpOk "exit=$($r.Code)"
+Remove-Item Env:ICONKIT_MOCK_REPARSE_PATH -ErrorAction SilentlyContinue
+
+$iconDirFx = Join-Path $testRoot 'resources\themes\material-outlined\icons'
+$env:ICONKIT_MOCK_REPARSE_PATH = $iconDirFx
+$r = Run-Cli @('theme', 'validate', 'material-outlined', '--json')
+$rpIcon = ($r.Code -eq 3)
+Check 'icons under a reparse-point ancestor fail validation (mocked)' $rpIcon "exit=$($r.Code)"
+Remove-Item Env:ICONKIT_MOCK_REPARSE_PATH -ErrorAction SilentlyContinue
+
+$env:ICONKIT_MOCK_DRIVE_TYPE = 'Network'
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--sizes', '16', '--out', (Join-Path $script:Session 'preview-mock'), '--json')
+$dtPrev = ($r.Code -eq 3)
+Check 'theme preview fails closed on non-fixed drive (mocked)' $dtPrev "exit=$($r.Code)"
+Remove-Item Env:ICONKIT_MOCK_DRIVE_TYPE -ErrorAction SilentlyContinue
+
+$env:ICONKIT_MOCK_REPARSE_PATH = (Join-Path $testRoot 'resources\themes\material-outlined.json')
+$r = Run-Cli @('theme', 'validate', 'material-outlined', '--json')
+$rpLeaf = ($r.Code -eq 3)
+Check 'theme file itself flagged as reparse fails (mocked)' $rpLeaf "exit=$($r.Code)"
+Remove-Item Env:ICONKIT_MOCK_REPARSE_PATH -ErrorAction SilentlyContinue
+
+# Call-order proof, test-only in-memory instrumentation: dot-source the CLI in
+# LIB_MODE (no dispatch), collect probes in $script:IconKitProbeLog (memory
+# only, no file writes), and assert ancestors are probed before descendants.
+$prevEap = $ErrorActionPreference
+Set-StrictMode -Off
+$env:ICONKIT_LIB_MODE = '1'
+$env:ICONKIT_COLLECT_PROBES = '1'
+. $script:Cli
+$ErrorActionPreference = $prevEap
+$script:IconKitProbeLog.Clear()
+$null = Assert-IconKitLocalPathSafe -Path (Join-Path $testRoot 'resources\themes\material-outlined.json') -What 'Theme path'
+$probes = @($script:IconKitProbeLog)
+Remove-Item Env:ICONKIT_LIB_MODE -ErrorAction SilentlyContinue
+Remove-Item Env:ICONKIT_COLLECT_PROBES -ErrorAction SilentlyContinue
+$traceOk = $false; $probeCount = $probes.Count
+if ($probeCount -gt 0) {
+    $firstIdx = @{}
+    for ($i = 0; $i -lt $probes.Count; $i++) {
+        $k = $probes[$i].TrimEnd('\')
+        if (-not $firstIdx.ContainsKey($k)) { $firstIdx[$k] = $i }
+    }
+    $orderOk = $true
+    foreach ($k in @($firstIdx.Keys)) {
+        if ($k -match '^[A-Za-z]:$') { continue }
+        $parent = Split-Path -Parent $k
+        if ($parent) {
+            $pk = $parent.TrimEnd('\')
+            if ($pk -ne $k -and $firstIdx.ContainsKey($pk) -and $firstIdx[$pk] -ge $firstIdx[$k]) { $orderOk = $false; break }
+        }
+    }
+    $traceOk = ($orderOk -and $probes[0].TrimEnd('\') -match '^[A-Za-z]:$')
+}
+Check 'path probes inspect ancestors before descendants (in-memory)' $traceOk "probes=$probeCount"
+
+$nullTheme = Join-Path $script:Session 'null-theme.json'
+'null' | Set-Content -LiteralPath $nullTheme -Encoding UTF8
+$r = Run-Cli @('theme', 'validate', $nullTheme, '--json')
+$nullOk = ($false)
+if ($r.Code -ne 0) { try { $nullOk = (@($r.Stdout | ConvertFrom-Json).errors -join ' ') -match 'null|object' } catch { $nullOk = ($r.Output -match 'null|object') } }
+Check 'null theme JSON fails validation' $nullOk "exit=$($r.Code)"
+
+$arrTheme = Join-Path $script:Session 'array-theme.json'
+'[{"schemaVersion":1,"id":"arr-one","kind":"filetype","name":"A","extensions":{".md":{"icon":"icons/x.svg"}}}]' | Set-Content -LiteralPath $arrTheme -Encoding UTF8
+$r = Run-Cli @('theme', 'validate', $arrTheme, '--json')
+$arrOk = ($false)
+if ($r.Code -ne 0) { try { $arrOk = (@($r.Stdout | ConvertFrom-Json).errors -join ' ') -match 'array' } catch { $arrOk = ($r.Output -match 'array') } }
+Check 'single-element root array theme fails validation' $arrOk "exit=$($r.Code)"
+
+$numTheme = Join-Path $script:Session 'scalar-theme.json'
+'42' | Set-Content -LiteralPath $numTheme -Encoding UTF8
+$r = Run-Cli @('theme', 'validate', $numTheme, '--json')
+$numOk = ($false)
+if ($r.Code -ne 0) { try { $numOk = (@($r.Stdout | ConvertFrom-Json).errors -join ' ') -match 'object' } catch { $numOk = ($r.Output -match 'object') } }
+Check 'scalar theme JSON fails validation' $numOk "exit=$($r.Code)"
+
+$emptyExtDir = Join-Path $script:Session 'empty-ext-theme'
+New-FixtureFolder (Join-Path $emptyExtDir 'icons') | Out-Null
+@{
+    schemaVersion = 1; id = 'empty-ext'; kind = 'filetype'; name = 'Empty'
+    extensions = @{}
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $emptyExtDir 'empty-ext.json') -Encoding UTF8
+$r = Run-Cli @('theme', 'validate', (Join-Path $emptyExtDir 'empty-ext.json'), '--json')
+$eeOk = ($false)
+if ($r.Code -ne 0) { try { $eeOk = (@($r.Stdout | ConvertFrom-Json).errors -join ' ') -match 'at least one' } catch { $eeOk = ($r.Output -match 'at least one') } }
+Check 'filetype theme with empty extensions fails validation' $eeOk "exit=$($r.Code)"
+
+# Icon-path safety is covered by the reparse-ancestor mock above; no UNC icon
+# fixture is sent through the CLI (syntactic UNC guards remain as static defense).
+
+$colDir = Join-Path $script:Session 'collide-theme'
+New-FixtureFolder (Join-Path $colDir 'icons') | Out-Null
+Copy-Item -LiteralPath (Join-Path $sourceRoot 'resources\themes\material-outlined\icons\description.svg') -Destination (Join-Path $colDir 'icons\description.svg')
+Copy-Item -LiteralPath (Join-Path $sourceRoot 'resources\themes\material-outlined\icons\text_snippet.svg') -Destination (Join-Path $colDir 'icons\text_snippet.svg')
+@{
+    schemaVersion = 1; id = 'collide'; kind = 'style'; name = 'Collide'
+    rules = @(
+        @{ match = '*a*'; icon = 'icons/description.svg' },
+        @{ match = '?a?'; icon = 'icons/text_snippet.svg' }
+    )
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $colDir 'collide.json') -Encoding UTF8
+$colOut = Join-Path $script:Session 'preview-collide'
+$r = Run-Cli @('theme', 'preview', (Join-Path $colDir 'collide.json'), '--out', $colOut, '--json')
+$colOk = $false; $colCount = -1
+if ($r.Code -eq 0) {
+    try {
+        $j = $r.Stdout | ConvertFrom-Json
+        $colCount = $j.count
+        $colOk = ($colCount -eq 2 -and
+            (Test-Path -LiteralPath (Join-Path $colOut 'folder_a__16px.png')) -and
+            (Test-Path -LiteralPath (Join-Path $colOut 'folder_a-1__16px.png')) -and
+            @(Get-ChildItem -LiteralPath $colOut -Filter '*.png' -File).Count -eq 4)
+    }
+    catch { }
+}
+Check 'preview dedupes normalized filename collisions' $colOk "exit=$($r.Code) count=$colCount"
+
+$mRaw = Get-Content -LiteralPath (Join-Path $pvOut 'manifest.json') -Raw
+$mani = $mRaw | ConvertFrom-Json
+$hygOk = ($mRaw -notmatch '\\\\' -and $mani.theme -eq 'material-outlined-files' -and
+    ($null -eq $mani.PSObject.Properties['outDir']) -and
+    ($null -eq $mani.entries[0].PSObject.Properties['iconPath']))
+Check 'preview manifest is free of absolute local paths' $hygOk "theme=$($mani.theme)"
+
+# Per-write guards: --out as a file must fail; a pre-planted reparse leaf on a
+# PNG target must stop the write (mocked, inert).
+$fileAsOut = Join-Path $script:Session 'not-a-dir'
+'occupied' | Set-Content -LiteralPath $fileAsOut -Encoding UTF8
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--sizes', '16', '--out', $fileAsOut, '--json')
+$fadOk = ($r.Code -eq 3 -and $r.Output -match 'not a directory')
+Check 'preview refuses --out that is a file' $fadOk "exit=$($r.Code)"
+
+$plantOut = Join-Path $script:Session 'preview-plant'
+New-FixtureFolder $plantOut | Out-Null
+$plantPng = Join-Path $plantOut 'file_.md__16px.png'
+'' | Set-Content -LiteralPath $plantPng -Encoding UTF8
+$env:ICONKIT_MOCK_REPARSE_PATH = $plantPng
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--sizes', '16', '--out', $plantOut, '--json')
+Remove-Item Env:ICONKIT_MOCK_REPARSE_PATH -ErrorAction SilentlyContinue
+$plantOk = ($r.Code -eq 3 -and $r.Output -match 'reparse' -and -not (Test-Path -LiteralPath (Join-Path $plantOut 'manifest.json')))
+Check 'per-file write guard refuses planted reparse leaf' $plantOk "exit=$($r.Code)"
+
+# Indeterminate attributes: an existing output file whose attributes cannot be
+# verified must be rejected without writing (inert no-I/O mock).
+$indetOut = Join-Path $script:Session 'preview-indeterminate'
+New-FixtureFolder $indetOut | Out-Null
+$indetPng = Join-Path $indetOut 'file_.md__16px.png'
+'occupied' | Set-Content -LiteralPath $indetPng -Encoding UTF8
+$env:ICONKIT_MOCK_ATTRS_FAIL_PATH = $indetPng
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--sizes', '16', '--out', $indetOut, '--json')
+Remove-Item Env:ICONKIT_MOCK_ATTRS_FAIL_PATH -ErrorAction SilentlyContinue
+$indetOk = ($r.Code -eq 3 -and $r.Output -match 'cannot be verified' -and
+    -not (Test-Path -LiteralPath (Join-Path $indetOut 'manifest.json')) -and
+    ((Get-Content -LiteralPath $indetPng -Raw).Trim()) -eq 'occupied')
+Check 'per-file write guard rejects unverifiable existing target' $indetOk "exit=$($r.Code)"
+$r = Run-Cli @('theme', 'preview', 'material-outlined', '--sizes', '16', '--out', (Join-Path $script:Session 'preview-hygiene'), '--json')
+$jhOk = $false
+if ($r.Code -eq 0) {
+    try {
+        $j = $r.Stdout | ConvertFrom-Json
+        $jhOk = ($j.theme -eq 'material-outlined-files' -and
+            ($null -eq $j.PSObject.Properties['outDir']) -and
+            ($null -eq $j.entries[0].PSObject.Properties['iconPath']) -and
+            ($null -eq $j.PSObject.Properties['html']))
+    }
+    catch { }
+}
+Check 'preview --json output is free of absolute local paths' $jhOk "exit=$($r.Code)"
+
 # ---------------------------------------------------------------- summary
 $failed = @($script:Results | Where-Object { $_.Status -eq 'FAIL' })
 $passed = @($script:Results | Where-Object { $_.Status -eq 'PASS' })
